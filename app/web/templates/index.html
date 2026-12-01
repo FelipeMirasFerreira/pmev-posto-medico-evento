@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PMEV - Posto Médico de Evento</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- CABECALHO: identidade, contadores e acoes globais -->
+<header class="topo">
+  <div class="marca">
+    <span class="marca-sigla">PMEV</span>
+    <span class="marca-nome">Posto médico de evento</span>
+  </div>
+
+  <nav class="abas" aria-label="Seções">
+    <button class="aba ativa" data-view="operacao" aria-current="page">Operação</button>
+    <button class="aba" data-view="relatorio">Relatório e ordenação</button>
+  </nav>
+
+  <div class="acoes-globais">
+    <button class="btn" id="btn-registrar">Registrar ocorrência</button>
+    <button class="btn btn-forte" id="btn-chamar">Chamar próximo</button>
+    <button class="btn btn-contorno" id="btn-desfazer">Desfazer</button>
+  </div>
+</header>
+
+<div class="placar" id="placar" aria-live="polite"></div>
+
+<main>
+  <!-- ===================== VISAO: OPERACAO ===================== -->
+  <section class="view ativa" id="view-operacao">
+
+    <div class="grade-operacao">
+      <!-- FILAS: uma Fila FIFO por classificacao de Manchester -->
+      <section class="painel painel-filas" aria-labelledby="t-filas">
+        <header class="painel-cab">
+          <h2 id="t-filas">Filas de espera</h2>
+          <p class="painel-nota">Uma fila FIFO por classificação de risco. Entra no fim, sai pelo início. A chamada percorre da faixa vermelha para a azul.</p>
+        </header>
+        <div id="filas" class="pistas"></div>
+      </section>
+
+      <div class="coluna-lateral">
+        <!-- LEITOS: Vetor de capacidade fixa -->
+        <section class="painel" aria-labelledby="t-leitos">
+          <header class="painel-cab">
+            <h2 id="t-leitos">Leitos</h2>
+            <p class="painel-nota">Vetor de tamanho fixo. Acesso direto pelo índice.</p>
+          </header>
+          <div id="leitos" class="vetor"></div>
+        </section>
+
+        <!-- PILHA: auditoria e desfazer (LIFO) -->
+        <section class="painel" aria-labelledby="t-pilha">
+          <header class="painel-cab">
+            <h2 id="t-pilha">Histórico de ações</h2>
+            <p class="painel-nota">Pilha LIFO. O desfazer sempre retira o topo.</p>
+          </header>
+          <ol id="pilha" class="pilha" reversed></ol>
+        </section>
+      </div>
+    </div>
+
+    <!-- LINHA DO TEMPO: Lista Duplamente Encadeada com cursor -->
+    <section class="painel painel-linha" aria-labelledby="t-linha">
+      <header class="painel-cab painel-cab-linha">
+        <div>
+          <h2 id="t-linha">Linha do tempo do atendimento</h2>
+          <p class="painel-nota">Lista duplamente encadeada. Cada registro aponta para o anterior e para o próximo.</p>
+        </div>
+        <label class="campo-inline">
+          <span>Ocorrência</span>
+          <select id="sel-ocorrencia"></select>
+        </label>
+      </header>
+      <div id="linha" class="linha-vazia">Selecione uma ocorrência na lista acima, num leito ou numa fila.</div>
+    </section>
+  </section>
+
+  <!-- ===================== VISAO: RELATORIO ===================== -->
+  <section class="view" id="view-relatorio" hidden>
+    <section class="painel" aria-labelledby="t-rel">
+      <header class="painel-cab">
+        <h2 id="t-rel">Relatório de ocorrências</h2>
+        <p class="painel-nota">Os registros saem do banco sem ORDER BY e são ordenados na aplicação pelo algoritmo escolhido.</p>
+      </header>
+
+      <form id="form-relatorio" class="filtros">
+        <label class="campo"><span>Ordenar por</span>
+          <select name="chave">
+            <option value="prioridade">Prioridade, depois chegada</option>
+            <option value="hora_entrada">Horário de entrada</option>
+            <option value="espera">Tempo de espera</option>
+            <option value="nome">Nome</option>
+            <option value="idade">Idade</option>
+            <option value="setor">Setor</option>
+          </select>
+        </label>
+        <label class="campo"><span>Algoritmo</span>
+          <select name="algoritmo">
+            <option value="merge_sort">Merge Sort</option>
+            <option value="insertion_sort">Insertion Sort</option>
+            <option value="quick_sort">Quick Sort</option>
+          </select>
+        </label>
+        <label class="campo"><span>Ordem</span>
+          <select name="ordem">
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </label>
+        <label class="campo"><span>Situação</span>
+          <select name="status">
+            <option value="">Todas</option>
+            <option value="AGUARDANDO">Aguardando</option>
+            <option value="EM_ATENDIMENTO">Em atendimento</option>
+            <option value="FINALIZADA">Finalizadas</option>
+          </select>
+        </label>
+        <button class="btn btn-forte" type="submit">Ordenar</button>
+      </form>
+
+      <div id="metricas" class="metricas"></div>
+      <div class="tabela-rolagem">
+        <table class="tabela" id="tabela-relatorio">
+          <thead>
+            <tr><th>#</th><th>Risco</th><th>Paciente</th><th class="num">Idade</th><th>Perfil</th>
+                <th>Setor</th><th>Entrada</th><th class="num">Espera</th><th>Situação</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="painel" aria-labelledby="t-bench">
+      <header class="painel-cab">
+        <h2 id="t-bench">Comparações por algoritmo</h2>
+        <p class="painel-nota">Contagem de comparações para entradas de tamanho n. Mostra na prática a diferença entre O(n log n) e O(n²).</p>
+      </header>
+      <form id="form-bench" class="filtros">
+        <label class="campo"><span>Cenário de entrada</span>
+          <select name="cenario">
+            <option value="aleatorio">Aleatória</option>
+            <option value="ordenado">Já ordenada (melhor caso do Insertion)</option>
+            <option value="inverso">Ordem inversa (pior caso do Insertion)</option>
+          </select>
+        </label>
+        <label class="campo"><span>Escala do eixo vertical</span>
+          <select name="escala">
+            <option value="linear">Linear</option>
+            <option value="log">Logarítmica (separa Merge e Quick)</option>
+          </select>
+        </label>
+        <label class="campo"><span>Tamanhos de n</span>
+          <input name="n" value="100,250,500,1000,1500,2000" inputmode="numeric">
+        </label>
+        <button class="btn btn-forte" type="submit">Executar</button>
+      </form>
+      <div id="grafico" class="grafico"></div>
+      <div class="tabela-rolagem">
+        <table class="tabela" id="tabela-bench"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+  </section>
+</main>
+
+<!-- MODAL: registrar ocorrencia (Fila.enfileirar) -->
+<dialog id="dlg-registrar" class="dialogo" aria-labelledby="t-dlg">
+  <form id="form-registrar" method="dialog">
+    <h2 id="t-dlg">Registrar ocorrência</h2>
+    <p class="painel-nota">O paciente entra no fim da fila da classificação escolhida.</p>
+    <div class="grade-form">
+      <label class="campo largo"><span>Nome do paciente</span><input name="nome" required maxlength="80" autocomplete="off"></label>
+      <label class="campo"><span>Idade</span><input name="idade" type="number" min="0" max="130" required></label>
+      <label class="campo"><span>Perfil</span>
+        <select name="perfil">
+          <option value="PUBLICO">Público</option><option value="STAFF">Staff</option>
+          <option value="EQUIPE">Equipe</option><option value="PILOTO">Piloto</option>
+          <option value="IMPRENSA">Imprensa</option>
+        </select>
+      </label>
+      <label class="campo largo"><span>Setor ou local</span><input name="setor" required maxlength="60" placeholder="Arquibancada A, Paddock, Portão 7..."></label>
+      <label class="campo largo"><span>Queixa principal</span><input name="queixa" required maxlength="140"></label>
+    </div>
+    <fieldset class="risco">
+      <legend>Classificação de risco (Manchester)</legend>
+      <label class="risco-opcao" data-c="VERMELHO"><input type="radio" name="classificacao" value="VERMELHO"><span>Vermelho<small>Emergência, imediato</small></span></label>
+      <label class="risco-opcao" data-c="LARANJA"><input type="radio" name="classificacao" value="LARANJA"><span>Laranja<small>Muito urgente, 10 min</small></span></label>
+      <label class="risco-opcao" data-c="AMARELO"><input type="radio" name="classificacao" value="AMARELO" checked><span>Amarelo<small>Urgente, 60 min</small></span></label>
+      <label class="risco-opcao" data-c="VERDE"><input type="radio" name="classificacao" value="VERDE"><span>Verde<small>Pouco urgente, 120 min</small></span></label>
+      <label class="risco-opcao" data-c="AZUL"><input type="radio" name="classificacao" value="AZUL"><span>Azul<small>Não urgente, 240 min</small></span></label>
+    </fieldset>
+    <div class="dialogo-acoes">
+      <button class="btn btn-contorno" type="button" data-fechar>Cancelar</button>
+      <button class="btn btn-forte" type="submit" value="ok">Registrar e enfileirar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
