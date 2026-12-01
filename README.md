@@ -231,6 +231,8 @@ python seed.py              # cria data/posto_medico.db com dados de exemplo
                             # (python seed.py --vazio para começar sem dados)
 ```
 
+**Atalho no Windows:** dê dois cliques em `iniciar.bat`. Ele cria o ambiente virtual, instala o Flask, cria o banco de demonstração (se ainda não existir), roda os testes e abre a interface web no navegador.
+
 **Terminal (CLI):**
 
 ```bash
