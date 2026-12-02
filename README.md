@@ -12,6 +12,10 @@ Projeto Integrador da disciplina **Estruturas Lineares**, Universidade de Mogi d
 | **Interfaces** | Terminal (CLI) e web (Flask + HTML/CSS/JS) |
 | **Dependência externa** | Flask (somente para a interface web) |
 
+![Tela de operação: filas por classificação de risco, leitos, pilha de ações e linha do tempo](docs/operacao.png)
+
+![Tela de relatório: ordenação manual com métricas e comparação entre algoritmos](docs/relatorio.png)
+
 ---
 
 ## 1. Problema
